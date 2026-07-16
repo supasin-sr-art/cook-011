@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Ginger Dash — วิ่งป่าคุกกี้</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2E2013">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ginger Dash">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  html, body{ overscroll-behavior:none; }
+  body.force-landscape #stage{
+    position:fixed; top:50%; left:50%;
+    width:100vh; height:100vw;
+    max-width:none; max-height:none;
+    transform:translate(-50%,-50%) rotate(90deg);
+    transform-origin:center center;
+    border-radius:0; border-width:0;
+  }
+</style>
+<style>
+  :root{
+    --sky-top:#FFE9B8; --sky-bottom:#FFC98B; --ink:#2E2013; --panel:#FFF3D6;
+    --gold:#F2B33D; --berry:#E4574B; --icing:#FFF6E5; --gem:#4FA8D8; --shadow:rgba(46,32,19,0.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; padding:0; width:100%; height:100%; background:#2E2013;
+    font-family:'Trebuchet MS','Segoe UI',sans-serif; overflow:hidden; touch-action:none;
+    -webkit-user-select:none; user-select:none; }
+  #stage{ position:relative; width:100%; height:100%; max-width:920px; max-height:580px; margin:auto;
+    top:50%; transform:translateY(-50%); border-radius:18px; overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,0.5); border:6px solid #3A2A18; }
+  canvas{ display:block; width:100%; height:100%; background:linear-gradient(var(--sky-top), var(--sky-bottom)); }
+  #flashOverlay{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; mix-blend-mode:screen; }
+  #hud{ position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:flex-start;
+    padding:14px 18px; pointer-events:none; font-weight:bold; color:var(--ink); text-shadow:0 2px 0 rgba(255,255,255,0.4); }
+  #score{ background:var(--panel); padding:6px 16px; border-radius:20px; border:3px solid #9C6329; font-size:20px; box-shadow:0 4px 0 var(--shadow); }
+  #combo{ background:var(--gold); padding:4px 14px; border-radius:16px; border:3px solid #9C6329; font-size:15px; margin-top:6px; opacity:0; transition:opacity 0.15s; }
+  #combo.show{opacity:1;}
+  #best{ background:var(--panel); padding:6px 16px; border-radius:20px; border:3px solid #9C6329; font-size:15px; box-shadow:0 4px 0 var(--shadow); }
+  .overlay{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(30,20,10,0.62); text-align:center; color:var(--icing); gap:10px; padding:16px; overflow-y:auto; }
+  .overlay h1{ font-size:clamp(22px,5vw,36px); margin:0; color:var(--gold); -webkit-text-stroke:2px var(--ink); text-shadow:0 4px 0 var(--ink); }
+  .overlay p{margin:0; font-size:12.5px; max-width:400px; line-height:1.5;}
+  .btn{ background:var(--berry); color:var(--icing); border:3px solid var(--ink); border-radius:14px; padding:10px 22px;
+    font-size:15px; font-weight:bold; cursor:pointer; box-shadow:0 5px 0 #9c2f26; transition:transform 0.08s; }
+  .btn:active{transform:translateY(4px); box-shadow:0 1px 0 #9c2f26;}
+  .btn.secondary{ background:#5FA45A; box-shadow:0 5px 0 #3A5F2E; font-size:12.5px; padding:8px 16px; }
+  .btn.secondary:active{ box-shadow:0 1px 0 #3A5F2E; }
+  .btn.gacha{ background:var(--gem); box-shadow:0 5px 0 #2E6E8E; }
+  .btn.gacha:active{ box-shadow:0 1px 0 #2E6E8E; }
+  .btn.tab{ background:var(--panel); color:var(--ink); box-shadow:0 4px 0 var(--shadow); font-size:13px; padding:8px 18px; }
+  .btn.tab.active{ background:var(--gold); }
+  .btn:disabled{ opacity:0.45; cursor:not-allowed; }
+  #gemsBar{ background:var(--panel); border:3px solid #9C6329; border-radius:20px; padding:5px 14px; font-size:13px; font-weight:bold; color:var(--ink);
+    display:flex; align-items:center; gap:6px; box-shadow:0 4px 0 var(--shadow); }
+  #tabRow{ display:flex; gap:8px; }
+  #charGrid, #companionGrid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(88px,1fr)); gap:8px;
+    max-width:680px; width:100%; max-height:36vh; overflow-y:auto; padding:4px; }
+  .charCard{ position:relative; background:var(--panel); border:3px solid #9C6329; border-radius:14px; padding:6px 5px;
+    color:var(--ink); cursor:pointer; box-shadow:0 5px 0 var(--shadow); transition:transform 0.08s;
+    display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .charCard:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--shadow); }
+  .charCard canvas{ width:50px; height:50px; background:transparent; }
+  .charCard .cname{ font-size:11px; font-weight:bold; }
+  .charCard .cskill{ font-size:9px; opacity:0.85; line-height:1.2; }
+  .charCard .clvl{ position:absolute; top:3px; right:5px; background:var(--gold); border:2px solid var(--ink); border-radius:8px; font-size:8.5px; padding:1px 4px; }
+  .charCard .clink{ position:absolute; top:3px; left:5px; font-size:11px; }
+  .charCard.locked{ filter:grayscale(1) brightness(0.7); }
+  .charCard.locked::after{ content:'🔒'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:20px; background:rgba(0,0,0,0.25); border-radius:12px; }
+  .charCard.picked{ outline:4px solid #F2B33D; }
+  #upgradeBox{ background:var(--panel); border:3px solid #9C6329; border-radius:14px; padding:7px 14px; font-size:11.5px; color:var(--ink);
+    max-width:400px; display:none; flex-direction:column; align-items:center; gap:5px; }
+  #upgradeBox.show{ display:flex; }
+  #gachaScreen{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:14px; color:var(--icing); text-align:center; z-index:5; background:radial-gradient(circle at 50% 50%, #4a2f14, #1c1408 80%); }
+  #gachaSpin{ width:140px; height:140px; border-radius:50%; background:conic-gradient(from 0deg, #F2B33D, #E4574B, #4FA8D8, #5FA45A, #F2B33D);
+    display:flex; align-items:center; justify-content:center; animation:spin 0.8s linear infinite; box-shadow:0 0 40px 10px rgba(242,179,61,0.5); }
+  #gachaSpin canvas{ width:84px; height:84px; background:#FFF3D6; border-radius:50%; animation:spin 0.8s linear infinite reverse; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  #gachaResultCard{ display:none; flex-direction:column; align-items:center; gap:6px; animation:pop 0.4s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop{ from{ transform:scale(0.2); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  #gachaResultCard canvas{ width:110px; height:110px; }
+  #controls{ position:absolute; bottom:14px; left:0; right:0; display:flex; justify-content:flex-end; align-items:flex-end;
+    padding:0 16px; padding-bottom:env(safe-area-inset-bottom,0); pointer-events:none; }
+  .ctrlGroup{ display:flex; gap:16px; align-items:flex-end; pointer-events:auto; }
+  .ctrlBtn{ width:64px; height:64px; background:rgba(255,246,229,0.9); border:3px solid #9C6329; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-size:26px; color:var(--ink); box-shadow:0 4px 0 var(--shadow);
+    transition:transform 0.06s, background 0.06s; user-select:none; -webkit-tap-highlight-color:transparent; }
+  .ctrlBtn.pressed{ transform:translateY(3px) scale(0.94); background:rgba(255,214,140,0.95); box-shadow:0 1px 0 var(--shadow); }
+  #skillIndicator{ position:relative; width:54px; height:54px; border-radius:50%; border:3px solid var(--ink);
+    background:conic-gradient(#5FA45A var(--pct,0%), rgba(255,246,229,0.6) 0); display:flex; align-items:center; justify-content:center;
+    font-size:20px; box-shadow:0 4px 0 var(--shadow); pointer-events:none; align-self:flex-end; margin-right:2px; }
+  #skillIndicator .inner{ width:44px; height:44px; border-radius:50%; background:rgba(255,246,229,0.95); display:flex; align-items:center; justify-content:center; }
+  #skillIndicator.ready .inner{ animation:readyPulse 0.9s infinite; }
+  @keyframes readyPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(242,179,61,0.6);} 50%{ box-shadow:0 0 0 8px rgba(242,179,61,0);} }
+  @media (max-width:700px){
+    .ctrlBtn{ width:72px; height:72px; font-size:30px; }
+    #skillIndicator{ width:60px; height:60px; }
+    #skillIndicator .inner{ width:48px; height:48px; }
+  }
+  .hidden{display:none !important;}
+  #creditline{font-size:10px; opacity:0.65; margin-top:2px;}
+  #charBadge{ position:absolute; top:14px; left:50%; transform:translateX(-50%); background:var(--panel); border:3px solid #9C6329; border-radius:16px;
+    padding:4px 12px; font-size:11px; font-weight:bold; color:var(--ink); display:flex; align-items:center; gap:6px; box-shadow:0 4px 0 var(--shadow); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div id="flashOverlay"></div>
+  <div id="hud">
+    <div><div id="score">0 ม.</div><div id="combo">คอมโบ x1</div></div>
+    <div id="best">สถิติ: 0 ม.</div>
+  </div>
+  <div id="charBadge" class="hidden"></div>
+
+  <div id="startScreen" class="overlay">
+    <h1>🍪 GINGER DASH</h1>
+    <p>วิ่งหนีไปในป่าคุกกี้! สกิลใช้งานอัตโนมัติเมื่อพร้อม พาคู่หูไปด้วย เก็บเหรียญ/เพชร แล้วเอาไปสุ่มตัวละครและคู่หูใหม่!</p>
+    <button class="btn" id="toSelectBtn">เลือกตัวละคร</button>
+    <button class="btn secondary hidden" id="installBtn">📲 ติดตั้งลงมือถือ</button>
+    <div class="creditline">ตัวละครทั้งหมดออกแบบต้นฉบับ ไม่เกี่ยวข้องกับเกมลิขสิทธิ์ใดๆ</div>
+    <div class="creditline">เล่นแนวนอนเพื่อประสบการณ์ที่ดีที่สุด</div>
+  </div>
+
+  <div id="selectScreen" class="overlay hidden">
+    <h1 style="font-size:20px;">เลือกตัวละคร &amp; คู่หู</h1>
+    <div id="gemsBar">💎 <span id="gemsCount">0</span></div>
+    <div id="tabRow">
+      <button class="btn tab active" id="tabChar">ตัวละคร</button>
+      <button class="btn tab" id="tabComp">คู่หู</button>
+    </div>
+    <div id="charGrid"></div>
+    <div id="companionGrid" class="hidden"></div>
+    <div id="upgradeBox">
+      <div id="upgradeInfo">แตะการ์ดที่ปลดล็อกแล้วเพื่อดูข้อมูล</div>
+      <button class="btn secondary" id="upgradeBtn">อัปเกรด</button>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+      <button class="btn gacha" id="gachaCharBtn">🎰 สุ่มตัวละคร (80💎)</button>
+      <button class="btn gacha" id="gachaCompBtn">🎁 สุ่มคู่หู (60💎)</button>
+      <button class="btn" id="startWithCharBtn">เริ่มวิ่ง!</button>
+    </div>
+  </div>
+
+  <div id="gachaScreen" class="hidden">
+    <h1 style="font-size:24px; color:#F2B33D;" id="gachaTitle">กำลังสุ่ม...</h1>
+    <div id="gachaSpin"><canvas id="gachaSpinCanvas" width="80" height="80"></canvas></div>
+    <div id="gachaResultCard">
+      <canvas id="gachaResultCanvas" width="140" height="140"></canvas>
+      <div id="gachaResultText" style="font-size:15px; font-weight:bold; color:#F2B33D;"></div>
+    </div>
+    <button class="btn hidden" id="gachaCloseBtn">ตกลง</button>
+  </div>
+
+  <div id="overScreen" class="overlay hidden">
+    <h1>โอ๊ะ! ล้มแล้ว</h1>
+    <p id="finalScore">วิ่งได้ 0 เมตร</p>
+    <p id="gemsEarned" style="color:#F2B33D; font-weight:bold;"></p>
+    <button class="btn" id="retryBtn">ลองอีกที</button>
+    <button class="btn secondary" id="changeCharBtn">เปลี่ยนตัวละคร</button>
+  </div>
+
+  <div id="controls" class="hidden">
+    <div class="ctrlGroup">
+      <div id="skillIndicator"><div class="inner" id="skillIcon">✨</div></div>
+      <div class="ctrlBtn" id="btnDown">⬇️</div>
+      <div class="ctrlBtn" id="btnJump">⬆️</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const stage = document.getElementById('stage');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const comboEl = document.getElementById('combo');
+  const startScreen = document.getElementById('startScreen');
+  const selectScreen = document.getElementById('selectScreen');
+  const overScreen = document.getElementById('overScreen');
+  const finalScoreEl = document.getElementById('finalScore');
+  const gemsEarnedEl = document.getElementById('gemsEarned');
+  const controls = document.getElementById('controls');
+  const charBadge = document.getElementById('charBadge');
+  const skillIconEl = document.getElementById('skillIcon');
+  const skillIndicator = document.getElementById('skillIndicator');
+  const flashOverlay = document.getElementById('flashOverlay');
+  const gemsCountEl = document.getElementById('gemsCount');
+  const upgradeBox = document.getElementById('upgradeBox');
+  const upgradeInfo = document.getElementById('upgradeInfo');
+  const upgradeBtn = document.getElementById('upgradeBtn');
+  const gachaScreen = document.getElementById('gachaScreen');
+  const gachaTitle = document.getElementById('gachaTitle');
+  const gachaResultCard = document.getElementById('gachaResultCard');
+  const gachaResultText = document.getElementById('gachaResultText');
+  const gachaCloseBtn = document.getElementById('gachaCloseBtn');
+  const charGridEl = document.getElementById('charGrid');
+  const companionGridEl = document.getElementById('companionGrid');
+
+  // ---------- Roster (10 original heroes) ----------
+  const CHARACTERS = [
+    { id:'ginger', name:'จินเจอร์', body:'#C9863E', bodyDark:'#9C6329', icing:'#FFF6E5', accent:'#E4574B', deco:'flame',
+      skill:{ name:'เร่งเครื่อง', icon:'⚡', type:'dash', desc:'พุ่งเร็ว 1.6 เท่า + อมตะ' }, color:'#FFB347' },
+    { id:'mint', name:'มินท์', body:'#BEE7CE', bodyDark:'#5FA47A', icing:'#FFFFFF', accent:'#4FA8D8', deco:'snow',
+      skill:{ name:'โล่น้ำแข็ง', icon:'❄️', type:'shield', desc:'โดมน้ำแข็งอมตะรอบตัว' }, color:'#7FD3FF' },
+    { id:'berry', name:'เบอร์รี่', body:'#CE86AC', bodyDark:'#8E4569', icing:'#FFE9F2', accent:'#7B3F98', deco:'hood',
+      skill:{ name:'แม่เหล็กเบอร์รี่', icon:'🧲', type:'magnet', desc:'ดูดเหรียญ+เพชรเข้าตัว' }, color:'#C084FC' },
+    { id:'choco', name:'ช็อคโก', body:'#7A5236', bodyDark:'#42291A', icing:'#E3B37A', accent:'#B98A4A', deco:'mohawk',
+      skill:{ name:'พลังบด', icon:'💥', type:'smash', desc:'พุ่งชนระเบิดสิ่งกีดขวาง' }, color:'#FF8A5C' },
+    { id:'honey', name:'ฮันนี่', body:'#F2C14E', bodyDark:'#C89A2E', icing:'#FFF6D9', accent:'#8B5E22', deco:'wings',
+      skill:{ name:'ปีกผึ้ง', icon:'🐝', type:'wings', desc:'บินลอยกลางอากาศ อมตะ' }, color:'#FFE38A' },
+    { id:'peach', name:'พีช', body:'#FFC9B0', bodyDark:'#E08A6B', icing:'#FFF0E8', accent:'#FF6F91', deco:'petal',
+      skill:{ name:'คลื่นดอกพีช', icon:'🌸', type:'nova', desc:'กวาดล้างสิ่งกีดขวางทันที' }, color:'#FFAFCF' },
+    { id:'blueberry', name:'บลูเบอร์รี่', body:'#6C7BC2', bodyDark:'#3C4A8C', icing:'#E8ECFF', accent:'#2E3E7A', deco:'starClip',
+      skill:{ name:'ม่านเวลาหวาน', icon:'🌀', type:'slowmo', desc:'ชะลอสิ่งกีดขวางรอบทิศ' }, color:'#8FA3FF' },
+    { id:'lemon', name:'เลมอน', body:'#FCE168', bodyDark:'#C9A924', icing:'#FFFCE0', accent:'#7CB518', deco:'leaf',
+      skill:{ name:'ฝนเหรียญมะนาว', icon:'🍋', type:'coinRain', desc:'เรียกฝนเหรียญ+เพชร' }, color:'#FFF07A' },
+    { id:'plum', name:'พลัม', body:'#7A5C8E', bodyDark:'#4A3459', icing:'#EFE3F5', accent:'#B57EDC', deco:'bow',
+      skill:{ name:'ระบำเงา', icon:'🌙', type:'autojump', desc:'ล่องหน อมตะ + เงาซ้อน' }, color:'#D9B3FF' },
+    { id:'caramel', name:'คาราเมล', body:'#B9793A', bodyDark:'#7A4E1F', icing:'#FFE3B0', accent:'#E8A33D', deco:'swirl',
+      skill:{ name:'ระยะทางทอง', icon:'🏆', type:'scoreBoost', desc:'ระยะ+คะแนนคูณ 2 เท่า' }, color:'#FFD37A' },
+  ];
+
+  // ---------- Companions (10, one paired to each hero) ----------
+  const COMPANIONS = [
+    { id:'spark',   partner:'ginger',     name:'สปาร์ค',   color:'#FFB347', shape:'flame'   },
+    { id:'crystal', partner:'mint',       name:'คริสตัล',  color:'#7FD3FF', shape:'diamond' },
+    { id:'puff',    partner:'berry',      name:'พัฟ',       color:'#C084FC', shape:'round'   },
+    { id:'nugget',  partner:'choco',      name:'นักเก็ต',   color:'#B98A4A', shape:'square'  },
+    { id:'buzzy',   partner:'honey',      name:'บัซซี่',    color:'#FFE38A', shape:'bee'     },
+    { id:'petal',   partner:'peach',      name:'เพทัล',     color:'#FFAFCF', shape:'flower'  },
+    { id:'droplet', partner:'blueberry',  name:'ดรอปเล็ต',  color:'#8FA3FF', shape:'drop'    },
+    { id:'zest',    partner:'lemon',      name:'เซสต์',     color:'#FFF07A', shape:'star'    },
+    { id:'shade',   partner:'plum',       name:'เชด',       color:'#D9B3FF', shape:'round'   },
+    { id:'goldie',  partner:'caramel',    name:'โกลดี้',    color:'#FFD37A', shape:'coin'    },
+  ];
+
+  const SKILL_DURATION = 170;
+  const SKILL_COOLDOWN = 420; // shorter since it's automatic now
+  const GACHA_CHAR_COST = 80;
+  const GACHA_COMP_COST = 60;
+  const MAX_LEVEL = 5;
+
+  // ---------- Persistence ----------
+  function loadJSON(key, fallback){ try{ const v = JSON.parse(localStorage.getItem(key)); return v===null||v===undefined ? fallback : v; } catch(e){ return fallback; } }
+  let owned = loadJSON('gingerDashOwned', ['ginger']);
+  let levels = loadJSON('gingerDashLevels', {ginger:1});
+  let compOwned = loadJSON('gingerDashCompOwned', []);
+  let compLevels = loadJSON('gingerDashCompLevels', {});
+  let gems = Number(localStorage.getItem('gingerDashGems') ?? 150);
+  function saveOwned(){ localStorage.setItem('gingerDashOwned', JSON.stringify(owned)); }
+  function saveLevels(){ localStorage.setItem('gingerDashLevels', JSON.stringify(levels)); }
+  function saveCompOwned(){ localStorage.setItem('gingerDashCompOwned', JSON.stringify(compOwned)); }
+  function saveCompLevels(){ localStorage.setItem('gingerDashCompLevels', JSON.stringify(compLevels)); }
+  function saveGems(){ localStorage.setItem('gingerDashGems', gems); }
+  function refreshGemsUI(){ gemsCountEl.textContent = gems; }
+  refreshGemsUI();
+
+  function getLevel(id){ return levels[id] || 1; }
+  function getCompLevel(id){ return compLevels[id] || 1; }
+  function skillDurationFor(ch){ return Math.round(SKILL_DURATION * (1 + 0.12*(getLevel(ch.id)-1))); }
+  function skillCooldownFor(ch){ return Math.round(SKILL_COOLDOWN * (1 - 0.08*(getLevel(ch.id)-1))); }
+  function upgradeCost(id){ return 40 * getLevel(id); }
+  function compUpgradeCost(id){ return 30 * getCompLevel(id); }
+  function companionFor(charId){ return COMPANIONS.find(c=>c.partner===charId); }
+
+  let selectedChar = CHARACTERS.find(c=>owned.includes(c.id)) || CHARACTERS[0];
+
+  let W, H, groundY;
+  let isForcedLandscape = false;
+  function isMobileSized(){ return Math.min(window.innerWidth, window.innerHeight) < 900; }
+  function updateOrientation(){
+    const portrait = window.innerHeight > window.innerWidth;
+    const mobile = isMobileSized();
+    isForcedLandscape = portrait && mobile;
+    document.body.classList.toggle('force-landscape', isForcedLandscape);
+    resize();
+  }
+  function resize(){
+    if (isForcedLandscape){
+      W = window.innerHeight; H = window.innerWidth;
+    } else {
+      const rect = stage.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+    }
+    canvas.width = W; canvas.height = H;
+    groundY = H * 0.78;
+  }
+  window.addEventListener('resize', updateOrientation);
+  window.addEventListener('orientationchange', updateOrientation);
+  updateOrientation();
+
+  // ---------- Game state ----------
+  let state = 'start';
+  let best = Number(localStorage.getItem('gingerDashBest') || 0);
+  bestEl.textContent = `สถิติ: ${best} ม.`;
+
+  let speed, distance, spawnTimer, coinTimer, combo, comboTimer, particles, gravity;
+  let hero, obstacles, coins, bgOffset1, bgOffset2, groundOffset, shakeT;
+  let skillActive, skillTimer, skillCooldown, skillRings, screenFlash, coinsThisRun, compOrbit;
+
+  function reset(){
+    speed = 6.2; distance = 0; spawnTimer = 60; coinTimer = 40;
+    combo = 1; comboTimer = 0; gravity = 0.64;
+    particles = []; obstacles = []; coins = []; skillRings = [];
+    bgOffset1 = 0; bgOffset2 = 0; groundOffset = 0;
+    shakeT = 0; screenFlash = 0;
+    skillActive = false; skillTimer = 0; skillCooldown = 90; // brief initial delay
+    coinsThisRun = 0; compOrbit = 0;
+    hero = {
+      x: W*0.18, y: groundY, w: 46, h: 54, vy: 0,
+      sliding:false, jumping:false, legPhase:0, blink:0, hover:0,
+      shadowTrail:[], slideFactor:0, curH:54, squashT:0, wasJumping:false
+    };
+  }
+
+  // ---------- Skill FX helpers ----------
+  function burst(x,y,color,count,spd,life,size){
+    for (let i=0;i<count;i++){
+      const a = Math.random()*Math.PI*2;
+      const s = spd*(0.4+Math.random()*0.9);
+      particles.push({x,y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 1, life: life*(0.7+Math.random()*0.6), maxLife:life, color, size: size||3, star: Math.random()<0.4});
+    }
+  }
+  function ringFX(x,y,color,maxR){ skillRings.push({x,y,r:8,maxR,alpha:1,color}); }
+  function triggerSkillFX(cx, cy){
+    screenFlash = 12; shakeT = Math.max(shakeT, 8);
+    const col = selectedChar.color;
+    ringFX(cx,cy,col,140); ringFX(cx,cy,'#FFFFFF',90);
+    burst(cx,cy,col,26,7,32,4); burst(cx,cy,'#FFFFFF',14,5,20,2.5);
+  }
+
+  // ---------- Input (jump / slide only — skills are automatic) ----------
+  function jump(){
+    if (state !== 'playing') return;
+    if (skillActive && selectedChar.skill.type === 'wings') return;
+    if (!hero.jumping){ hero.vy = -14.8; hero.jumping = true; hero.sliding = false; hero.wasJumping = true; }
+  }
+  function startSlide(){ if (state === 'playing' && !hero.jumping) hero.sliding = true; }
+  function endSlide(){ hero.sliding = false; }
+
+  function useSkillAuto(){
+    const type = selectedChar.skill.type;
+    skillActive = true;
+    skillTimer = skillDurationFor(selectedChar);
+    skillCooldown = skillCooldownFor(selectedChar);
+    const cx = hero.x+hero.w/2, cy = hero.y-hero.curH/2;
+    triggerSkillFX(cx, cy);
+    if (type === 'wings'){ hero.jumping = false; hero.vy = 0; }
+    if (type === 'nova'){
+      for (let i=obstacles.length-1;i>=0;i--){
+        const o = obstacles[i];
+        if (o.x < hero.x + 420){
+          const oy = o.type==='branch'? o.hoverY : groundY-o.h;
+          burst(o.x+o.w/2, oy+o.h/2, '#FF6F91', 12, 6, 24, 3);
+          obstacles.splice(i,1);
+        }
+      }
+      skillTimer = 60;
+    }
+    if (type === 'coinRain') hero._coinRainTimer = 0;
+  }
+
+  window.addEventListener('keydown', (e)=>{
+    if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); jump(); }
+    if (e.code === 'ArrowDown'){ e.preventDefault(); startSlide(); }
+  });
+  window.addEventListener('keyup', (e)=>{ if (e.code === 'ArrowDown') endSlide(); });
+
+  function vibrate(ms){ if (navigator.vibrate) navigator.vibrate(ms); }
+  const btnJumpEl = document.getElementById('btnJump');
+  const btnDownEl = document.getElementById('btnDown');
+
+  btnJumpEl.addEventListener('touchstart', (e)=>{ e.preventDefault(); btnJumpEl.classList.add('pressed'); vibrate(12); jump(); });
+  btnJumpEl.addEventListener('touchend', (e)=>{ e.preventDefault(); btnJumpEl.classList.remove('pressed'); });
+  btnJumpEl.addEventListener('mousedown', ()=>{ btnJumpEl.classList.add('pressed'); jump(); });
+  btnJumpEl.addEventListener('mouseup', ()=> btnJumpEl.classList.remove('pressed'));
+
+  btnDownEl.addEventListener('touchstart', (e)=>{ e.preventDefault(); btnDownEl.classList.add('pressed'); vibrate(8); startSlide(); });
+  btnDownEl.addEventListener('touchend', (e)=>{ e.preventDefault(); btnDownEl.classList.remove('pressed'); endSlide(); });
+  btnDownEl.addEventListener('mousedown', ()=>{ btnDownEl.classList.add('pressed'); startSlide(); });
+  btnDownEl.addEventListener('mouseup', ()=>{ btnDownEl.classList.remove('pressed'); endSlide(); });
+
+  // canvas tap-zones as a bonus input, only reliable when not CSS-rotated
+  canvas.addEventListener('touchstart', (e)=>{
+    if (state !== 'playing' || isForcedLandscape) return;
+    const t = e.touches[0];
+    const localX = t.clientX - stage.getBoundingClientRect().left;
+    if (localX < W*0.33){ startSlide(); } else if (localX > W*0.66){ jump(); }
+  });
+  canvas.addEventListener('touchend', ()=> endSlide());
+
+  // ---------- Screens ----------
+  document.getElementById('toSelectBtn').addEventListener('click', ()=>{
+    startScreen.classList.add('hidden'); selectScreen.classList.remove('hidden');
+    state = 'select'; buildCharGrid(); buildCompanionGrid();
+  });
+  document.getElementById('changeCharBtn').addEventListener('click', ()=>{
+    overScreen.classList.add('hidden'); selectScreen.classList.remove('hidden');
+    state = 'select'; buildCharGrid(); buildCompanionGrid();
+  });
+  document.getElementById('retryBtn').addEventListener('click', startGame);
+  document.getElementById('startWithCharBtn').addEventListener('click', startGame);
+
+  document.getElementById('tabChar').addEventListener('click', ()=>{
+    document.getElementById('tabChar').classList.add('active');
+    document.getElementById('tabComp').classList.remove('active');
+    charGridEl.classList.remove('hidden'); companionGridEl.classList.add('hidden');
+    upgradeBox.classList.remove('show');
+  });
+  document.getElementById('tabComp').addEventListener('click', ()=>{
+    document.getElementById('tabComp').classList.add('active');
+    document.getElementById('tabChar').classList.remove('active');
+    companionGridEl.classList.remove('hidden'); charGridEl.classList.add('hidden');
+    upgradeBox.classList.remove('show');
+  });
+
+  function buildCharGrid(){
+    charGridEl.innerHTML = '';
+    CHARACTERS.forEach(ch=>{
+      const isOwned = owned.includes(ch.id);
+      const comp = companionFor(ch.id);
+      const hasComp = compOwned.includes(comp.id);
+      const card = document.createElement('div');
+      card.className = 'charCard' + (isOwned?'':' locked') + (selectedChar.id===ch.id && isOwned?' picked':'');
+      card.innerHTML = `<canvas width="70" height="70"></canvas>
+        <div class="cname">${ch.name}</div>
+        <div class="cskill">${ch.skill.icon} ${ch.skill.name}</div>
+        ${isOwned?`<div class="clvl">Lv.${getLevel(ch.id)}</div>`:''}
+        ${hasComp?`<div class="clink" title="มีคู่หู">🔗</div>`:''}`;
+      card.addEventListener('click', ()=>{
+        if (!isOwned){
+          upgradeInfo.textContent = `${ch.name} ยังไม่ปลดล็อก — ลองสุ่มตัวละครดูสิ!`;
+          upgradeBox.classList.add('show'); upgradeBtn.classList.add('hidden');
+          return;
+        }
+        selectedChar = ch;
+        [...charGridEl.children].forEach(c=>c.classList.remove('picked'));
+        card.classList.add('picked');
+        const lvl = getLevel(ch.id);
+        const compTxt = hasComp ? ` • คู่หู ${comp.name} Lv.${getCompLevel(comp.id)} (+${getCompLevel(comp.id)*4}% เพชร)` : ' • ยังไม่มีคู่หู';
+        upgradeInfo.textContent = `${ch.skill.icon} ${ch.skill.name} (Lv.${lvl}): ${ch.skill.desc}${compTxt}`;
+        upgradeBox.classList.add('show');
+        if (lvl >= MAX_LEVEL){ upgradeBtn.textContent = 'เลเวลสูงสุดแล้ว'; upgradeBtn.disabled = true; }
+        else { upgradeBtn.textContent = `อัปเกรดเป็น Lv.${lvl+1} (${upgradeCost(ch.id)}💎)`; upgradeBtn.disabled = gems < upgradeCost(ch.id); }
+        upgradeBtn.classList.remove('hidden');
+        upgradeBtn.onclick = ()=>{
+          const cost = upgradeCost(ch.id);
+          if (gems < cost) return;
+          gems -= cost; saveGems(); refreshGemsUI();
+          levels[ch.id] = Math.min(getLevel(ch.id)+1, MAX_LEVEL); saveLevels();
+          buildCharGrid(); card.click();
+        };
+      });
+      charGridEl.appendChild(card);
+      drawCookiePortrait(card.querySelector('canvas').getContext('2d'), ch, 35, 40, 0.9, !isOwned);
+    });
+  }
+
+  function buildCompanionGrid(){
+    companionGridEl.innerHTML = '';
+    COMPANIONS.forEach(comp=>{
+      const isOwned = compOwned.includes(comp.id);
+      const hero = CHARACTERS.find(c=>c.id===comp.partner);
+      const card = document.createElement('div');
+      card.className = 'charCard' + (isOwned?'':' locked');
+      card.innerHTML = `<canvas width="70" height="70"></canvas>
+        <div class="cname">${comp.name}</div>
+        <div class="cskill">คู่หู ${hero.name}</div>
+        ${isOwned?`<div class="clvl">Lv.${getCompLevel(comp.id)}</div>`:''}`;
+      card.addEventListener('click', ()=>{
+        if (!isOwned){
+          upgradeInfo.textContent = `${comp.name} ยังไม่ปลดล็อก — สุ่มคู่หูเพื่อรับตัวนี้!`;
+          upgradeBox.classList.add('show'); upgradeBtn.classList.add('hidden');
+          return;
+        }
+        const lvl = getCompLevel(comp.id);
+        upgradeInfo.textContent = `${comp.name} (Lv.${lvl}) คู่หูของ ${hero.name} — โบนัสเพชร +${lvl*4}% เมื่อใช้ ${hero.name}`;
+        upgradeBox.classList.add('show');
+        if (lvl >= MAX_LEVEL){ upgradeBtn.textContent = 'เลเวลสูงสุดแล้ว'; upgradeBtn.disabled = true; }
+        else { upgradeBtn.textContent = `อัปเกรดเป็น Lv.${lvl+1} (${compUpgradeCost(comp.id)}💎)`; upgradeBtn.disabled = gems < compUpgradeCost(comp.id); }
+        upgradeBtn.classList.remove('hidden');
+        upgradeBtn.onclick = ()=>{
+          const cost = compUpgradeCost(comp.id);
+          if (gems < cost) return;
+          gems -= cost; saveGems(); refreshGemsUI();
+          compLevels[comp.id] = Math.min(getCompLevel(comp.id)+1, MAX_LEVEL); saveCompLevels();
+          buildCompanionGrid(); card.click();
+        };
+      });
+      companionGridEl.appendChild(card);
+      drawCompanionPortrait(card.querySelector('canvas').getContext('2d'), comp, 35, 38, 1.0, !isOwned);
+    });
+  }
+
+  document.getElementById('gachaCharBtn').addEventListener('click', ()=>doGacha('char'));
+  document.getElementById('gachaCompBtn').addEventListener('click', ()=>doGacha('comp'));
+  gachaCloseBtn.addEventListener('click', ()=>{
+    gachaScreen.classList.add('hidden');
+    document.getElementById('gachaSpin').classList.remove('hidden');
+    gachaResultCard.style.display = 'none'; gachaCloseBtn.classList.add('hidden');
+    buildCharGrid(); buildCompanionGrid(); refreshGemsUI();
+  });
+
+  function doGacha(kind){
+    const cost = kind==='char' ? GACHA_CHAR_COST : GACHA_COMP_COST;
+    if (gems < cost) return;
+    gems -= cost; saveGems(); refreshGemsUI();
+    gachaTitle.textContent = kind==='char' ? 'กำลังสุ่มตัวละคร...' : 'กำลังสุ่มคู่หู...';
+    gachaScreen.classList.remove('hidden');
+    document.getElementById('gachaSpin').classList.remove('hidden');
+    gachaResultCard.style.display = 'none'; gachaCloseBtn.classList.add('hidden');
+
+    const pool = kind==='char' ? CHARACTERS : COMPANIONS;
+    let spinT = 0;
+    const sctx = document.getElementById('gachaSpinCanvas').getContext('2d');
+    const spinInterval = setInterval(()=>{
+      spinT++;
+      const item = pool[spinT % pool.length];
+      sctx.clearRect(0,0,80,80);
+      if (kind==='char') drawCookiePortrait(sctx, item, 40, 44, 0.85, false);
+      else drawCompanionPortrait(sctx, item, 40, 44, 1.1, false);
+    }, 80);
+
+    setTimeout(()=>{
+      clearInterval(spinInterval);
+      const pick = pool[Math.floor(Math.random()*pool.length)];
+      let resultText;
+      if (kind==='char'){
+        if (!owned.includes(pick.id)){
+          owned.push(pick.id); saveOwned(); levels[pick.id]=1; saveLevels();
+          resultText = `✨ ตัวละครใหม่: ${pick.name}! ✨`;
+        } else {
+          const lvl = Math.min(getLevel(pick.id)+1, MAX_LEVEL);
+          const already = getLevel(pick.id);
+          levels[pick.id] = lvl; saveLevels();
+          resultText = already>=MAX_LEVEL ? `${pick.name} อยู่ที่ Lv.สูงสุดแล้ว!` : `ซ้ำ! ${pick.name} อัปเกรดเป็น Lv.${lvl}`;
+        }
+        document.getElementById('gachaSpin').classList.add('hidden');
+        const rctx = document.getElementById('gachaResultCanvas').getContext('2d');
+        rctx.clearRect(0,0,140,140);
+        drawCookiePortrait(rctx, pick, 70, 80, 1.4, false);
+      } else {
+        if (!compOwned.includes(pick.id)){
+          compOwned.push(pick.id); saveCompOwned(); compLevels[pick.id]=1; saveCompLevels();
+          resultText = `🎁 คู่หูใหม่: ${pick.name}! (คู่หู ${CHARACTERS.find(c=>c.id===pick.partner).name}) 🎁`;
+        } else {
+          const lvl = Math.min(getCompLevel(pick.id)+1, MAX_LEVEL);
+          const already = getCompLevel(pick.id);
+          compLevels[pick.id] = lvl; saveCompLevels();
+          resultText = already>=MAX_LEVEL ? `${pick.name} อยู่ที่ Lv.สูงสุดแล้ว!` : `ซ้ำ! ${pick.name} อัปเกรดเป็น Lv.${lvl}`;
+        }
+        document.getElementById('gachaSpin').classList.add('hidden');
+        const rctx = document.getElementById('gachaResultCanvas').getContext('2d');
+        rctx.clearRect(0,0,140,140);
+        drawCompanionPortrait(rctx, pick, 70, 80, 2.0, false);
+      }
+      gachaResultText.textContent = resultText;
+      gachaResultCard.style.display = 'flex';
+      gachaCloseBtn.classList.remove('hidden');
+    }, 1400);
+  }
+
+  function tryFullscreenLandscape(){
+    const el = document.documentElement;
+    if (isMobileSized() && el.requestFullscreen){
+      el.requestFullscreen().then(()=>{
+        if (screen.orientation && screen.orientation.lock){
+          screen.orientation.lock('landscape').catch(()=>{});
+        }
+      }).catch(()=>{});
+    } else if (screen.orientation && screen.orientation.lock){
+      screen.orientation.lock('landscape').catch(()=>{});
+    }
+  }
+
+  function startGame(){
+    tryFullscreenLandscape();
+    reset(); state = 'playing';
+    startScreen.classList.add('hidden'); selectScreen.classList.add('hidden'); overScreen.classList.add('hidden');
+    controls.classList.remove('hidden'); charBadge.classList.remove('hidden');
+    skillIconEl.textContent = selectedChar.skill.icon;
+    const comp = companionFor(selectedChar.id);
+    const hasComp = compOwned.includes(comp.id);
+    charBadge.textContent = `${selectedChar.name} ${selectedChar.skill.icon} Lv.${getLevel(selectedChar.id)}${hasComp?` + ${comp.name}`:''}`;
+    requestAnimationFrame(loop);
+  }
+
+  function endGame(){
+    if (state !== 'playing') return;
+    state = 'dead'; shakeT = 14;
+    const dist = Math.floor(distance);
+    if (dist > best){ best = dist; localStorage.setItem('gingerDashBest', best); }
+    const comp = companionFor(selectedChar.id);
+    const hasComp = compOwned.includes(comp.id);
+    const compMult = hasComp ? (1 + 0.04*getCompLevel(comp.id)) : 1;
+    const earned = Math.round((Math.floor(dist/12) + coinsThisRun*2) * compMult);
+    gems += earned; saveGems(); refreshGemsUI();
+    finalScoreEl.textContent = `${selectedChar.name} วิ่งได้ ${dist} เมตร  •  สถิติสูงสุด ${best} เมตร`;
+    gemsEarnedEl.textContent = `💎 ได้เพชร ${earned} เม็ด${hasComp?` (รวมโบนัสคู่หู ${comp.name})`:''}`;
+    bestEl.textContent = `สถิติ: ${best} ม.`;
+    setTimeout(()=>{ overScreen.classList.remove('hidden'); controls.classList.add('hidden'); charBadge.classList.add('hidden'); }, 500);
+  }
+
+  // ---------- Spawning ----------
+  function spawnObstacle(){
+    const kinds = ['rock','log','branch'];
+    const kind = kinds[Math.floor(Math.random()*kinds.length)];
+    let o;
+    if (kind === 'rock'){ o = {type:'rock', x:W+40, w:38, h:40}; }
+    else if (kind === 'log'){ o = {type:'log', x:W+40, w:60, h:30}; }
+    else { o = {type:'branch', x:W+40, w:56, h:26, hoverY: groundY-70}; }
+    obstacles.push(o);
+  }
+  function spawnCoinRow(){
+    const startX = W + 60;
+    const yBase = Math.random() < 0.4 ? groundY - 95 : groundY - 40;
+    const n = 3 + Math.floor(Math.random()*3);
+    const isGem = Math.random() < 0.12;
+    for (let i=0;i<n;i++){ coins.push({x:startX + i*34, y: yBase + Math.sin(i*0.9)*14, r:isGem?11:10, taken:false, gem:isGem}); }
+  }
+  function spawnFallingTreat(){
+    const isGem = Math.random() < 0.3;
+    coins.push({x: Math.random()*W, y:-20, r:isGem?11:10, taken:false, gem:isGem, vy:2+Math.random()*1.5, falling:true});
+  }
+
+  // ---------- Update ----------
+  function rectsOverlap(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+
+  function update(){
+    const skillType = selectedChar.skill.type;
+    const dashOn = skillActive && skillType === 'dash';
+    const slowOn = skillActive && skillType === 'slowmo';
+    const boostOn = skillActive && skillType === 'scoreBoost';
+    const invincible = skillActive && (skillType==='dash'||skillType==='shield'||skillType==='wings'||skillType==='smash'||skillType==='autojump'||skillType==='nova');
+
+    const distMult = (dashOn?1.6:1) * (boostOn?2:1);
+    distance += speed*distMult*0.045;
+    speed = Math.min(speed + 0.0018, 15.5);
+    scoreEl.textContent = `${Math.floor(distance)} ม.`;
+
+    const worldSpeed = speed * (dashOn?1.6:1) * (slowOn?0.5:1);
+    bgOffset1 -= worldSpeed*0.18; if (bgOffset1 <= -W) bgOffset1 += W;
+    bgOffset2 -= worldSpeed*0.42; if (bgOffset2 <= -W) bgOffset2 += W;
+    groundOffset -= worldSpeed; if (groundOffset <= -40) groundOffset += 40;
+
+    hero.legPhase += hero.jumping ? 0 : worldSpeed*0.05;
+    hero.blink -= 1;
+    if (hero.blink < -120) hero.blink = 6;
+    compOrbit += 0.09;
+
+    // ---- fluid jump physics: snappier fall, springy landing ----
+    if (skillActive && skillType === 'wings'){
+      hero.hover += 0.15;
+      hero.jumping = false; hero.vy = 0;
+      hero.y = groundY - 66 + Math.sin(hero.hover)*8;
+    } else {
+      if (hero.jumping){
+        const g = hero.vy > 0 ? gravity*1.55 : gravity; // fall faster than rise = snappy arc
+        hero.vy += g;
+        hero.y += hero.vy;
+        if (hero.y >= groundY){
+          hero.y = groundY; hero.jumping = false; hero.vy = 0;
+          if (hero.wasJumping){ hero.squashT = 10; hero.wasJumping = false; }
+        }
+      }
+    }
+    if (hero.squashT > 0) hero.squashT -= 1;
+
+    // smooth slide interpolation (no more instant snap)
+    const targetSlide = hero.sliding && !hero.jumping ? 1 : 0;
+    hero.slideFactor += (targetSlide - hero.slideFactor) * 0.35;
+    const fullH = hero.h, slideH = hero.h*0.55;
+    hero.curH = fullH + (slideH-fullH)*hero.slideFactor;
+
+    // motion-blur shadow trail for dash/autojump
+    if (skillActive && (skillType==='dash' || skillType==='autojump')){
+      hero.shadowTrail.push({x:hero.x, y:hero.y, curH:hero.curH, slideFactor:hero.slideFactor, life:14});
+      if (hero.shadowTrail.length > 6) hero.shadowTrail.shift();
+    } else if (hero.shadowTrail.length){ hero.shadowTrail.shift(); }
+    for (const s of hero.shadowTrail) s.life -= 1;
+
+    if (skillActive && skillType === 'coinRain'){
+      hero._coinRainTimer = (hero._coinRainTimer||0) - 1;
+      if (hero._coinRainTimer <= 0){ spawnFallingTreat(); hero._coinRainTimer = 6; }
+    }
+
+    // ---- automatic skill trigger ----
+    if (skillActive){
+      skillTimer -= 1;
+      if (skillTimer <= 0){ skillActive = false; if (skillType==='wings'){ hero.y = groundY; } }
+    }
+    if (skillCooldown > 0) skillCooldown -= 1;
+    if (!skillActive && skillCooldown <= 0 && state === 'playing'){ useSkillAuto(); }
+    const pct = skillActive ? 100 : Math.max(0, 100 - (skillCooldown/skillCooldownFor(selectedChar)*100));
+    skillIndicator.style.setProperty('--pct', pct+'%');
+    skillIndicator.classList.toggle('ready', !skillActive && skillCooldown<=0);
+
+    // spawn timers
+    spawnTimer -= 1;
+    if (spawnTimer <= 0){ spawnObstacle(); spawnTimer = Math.max(46 - speed*1.6, 34) + Math.random()*30; }
+    coinTimer -= 1;
+    if (coinTimer <= 0){ spawnCoinRow(); coinTimer = 70 + Math.random()*60; }
+
+    // obstacles
+    for (let i=obstacles.length-1;i>=0;i--){
+      const o = obstacles[i];
+      o.x -= worldSpeed;
+      if (o.x < -80) { obstacles.splice(i,1); continue; }
+      let oy, oh;
+      if (o.type === 'branch'){ oy = o.hoverY; oh = o.h; } else { oy = groundY - o.h; oh = o.h; }
+      const heroBox = { x: hero.x+8, y: hero.y - hero.curH + hero.h*0.45*hero.slideFactor, w: hero.w-16, h: hero.curH };
+      const obsBox = {x:o.x, y:oy, w:o.w, h:oh};
+      if (rectsOverlap(heroBox, obsBox)){
+        if (skillActive && skillType === 'smash'){
+          obstacles.splice(i,1);
+          burst(o.x+o.w/2, oy+o.h/2, '#B98A4A', 14, 6, 26, 3);
+          shakeT = Math.max(shakeT, 6);
+          continue;
+        } else if (invincible){ continue; }
+        else { endGame(); }
+      }
+    }
+
+    // coins & gems
+    const magnetOn = skillActive && skillType === 'magnet';
+    for (let i=coins.length-1;i>=0;i--){
+      const c = coins[i];
+      c.x -= worldSpeed;
+      if (c.falling){
+        c.y += c.vy; c.vy = Math.min(c.vy+0.12, 6);
+        if (c.y > groundY+30){ coins.splice(i,1); continue; }
+      }
+      if (c.x < -20){ coins.splice(i,1); continue; }
+      if (c.taken) continue;
+      if (magnetOn){
+        const tx = hero.x+hero.w/2, ty = hero.y - hero.curH/2;
+        c.x += (tx - c.x)*0.28; c.y += (ty - c.y)*0.28;
+      }
+      const dx = (hero.x+hero.w/2) - c.x;
+      const dy = (hero.y - hero.curH/2) - c.y;
+      if (Math.sqrt(dx*dx+dy*dy) < (magnetOn?46:30)){
+        c.taken = true; combo += 1; comboTimer = 90;
+        distance += c.gem ? 4 : 2;
+        coinsThisRun += c.gem ? 3 : 1;
+        burst(c.x, c.y, c.gem?'#4FA8D8':'#F2B33D', c.gem?10:6, 4, 22, c.gem?3.5:2.5);
+      }
+    }
+
+    if (comboTimer > 0){ comboTimer -= 1; comboEl.classList.add('show'); comboEl.textContent = `คอมโบ x${combo}`; }
+    else { combo = 1; comboEl.classList.remove('show'); }
+
+    for (let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 1;
+      if (p.life <= 0) particles.splice(i,1);
+    }
+    for (let i=skillRings.length-1;i>=0;i--){
+      const r = skillRings[i];
+      r.r += (r.maxR-r.r)*0.18 + 2; r.alpha -= 0.045;
+      if (r.alpha <= 0 || r.r >= r.maxR) skillRings.splice(i,1);
+    }
+    if (invincible && Math.random()<0.5){
+      const col = selectedChar.color;
+      particles.push({x:hero.x+Math.random()*hero.w, y:hero.y-Math.random()*hero.curH, vx:-worldSpeed*0.3, vy:0.4, life:18, maxLife:18, color:col, size:2.5, star:Math.random()<0.5});
+    }
+
+    if (screenFlash > 0){ screenFlash -= 1; flashOverlay.style.opacity = (screenFlash/12*0.35).toFixed(2); }
+    else { flashOverlay.style.opacity = 0; }
+    if (shakeT > 0) shakeT -= 1;
+  }
+
+  // ---------- Drawing helpers ----------
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath(); ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  }
+  function roundRect2(g,x,y,w,h,r){
+    g.beginPath(); g.moveTo(x+r,y);
+    g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r);
+    g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath();
+  }
+  function drawSky(){
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0, '#FFE9B8'); g.addColorStop(1, '#FFC98B');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#FFF3D6'; ctx.beginPath(); ctx.arc(W*0.82, H*0.22, 46, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(W*0.82, H*0.22, 60, 0, Math.PI*2); ctx.fill();
+  }
+  function drawHillLayer(offset, color, baseY, amp){
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x=-40; x<=W+40; x+=8){
+      const px = x+offset;
+      const y = baseY - Math.sin((px)*0.006)*amp - Math.sin((px)*0.013+2)*amp*0.4;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+  }
+  function drawTree(x, y, scale){
+    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale);
+    ctx.fillStyle = '#6B4326'; ctx.fillRect(-6, -10, 12, 40);
+    ctx.fillStyle = '#3F7A34'; ctx.beginPath(); ctx.arc(0,-40,26,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#4F9440';
+    ctx.beginPath(); ctx.arc(-14,-24,18,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(16,-24,18,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  function drawGround(){
+    ctx.fillStyle = '#4A7C3B'; ctx.fillRect(0, groundY, W, H-groundY);
+    ctx.fillStyle = '#3A5F2E';
+    for (let x = groundOffset; x < W; x += 40){ ctx.beginPath(); ctx.ellipse(x+20, groundY+10, 14, 5, 0, 0, Math.PI*2); ctx.fill(); }
+    ctx.strokeStyle = '#2E4B24'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0,groundY); ctx.lineTo(W,groundY); ctx.stroke();
+  }
+
+  function drawCookieBody(g, ch, curH, bodyW, legSwing, armSwing, eyeOpen, slideFactor, skillGlowType){
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.beginPath(); g.ellipse(0, curH/2+10, bodyW*0.5, 7, 0, 0, Math.PI*2); g.fill();
+    if (slideFactor) g.scale(1+0.15*slideFactor, 1-0.38*slideFactor);
+
+    g.fillStyle = ch.bodyDark;
+    g.save(); g.translate(-10, curH/2-4); g.rotate(legSwing*0.03); g.fillRect(-5,0,10,16); g.restore();
+    g.save(); g.translate(10, curH/2-4); g.rotate(-legSwing*0.03); g.fillRect(-5,0,10,16); g.restore();
+
+    if (skillGlowType){
+      g.save(); g.globalAlpha = 0.55; g.strokeStyle = ch.color; g.lineWidth = 6;
+      g.beginPath(); g.arc(0,0,bodyW*0.9,0,Math.PI*2); g.stroke();
+      g.globalAlpha = 0.3; g.lineWidth=10;
+      g.beginPath(); g.arc(0,0,bodyW*1.05,0,Math.PI*2); g.stroke();
+      g.restore();
+    }
+
+    g.fillStyle = ch.body;
+    roundRect2(g, -bodyW/2, -curH/2, bodyW, curH*0.9, 14);
+    g.fill(); g.strokeStyle = ch.bodyDark; g.lineWidth = 3; g.stroke();
+
+    g.strokeStyle = ch.icing; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(-bodyW/2+6, -curH/2+10); g.lineTo(bodyW/2-6, -curH/2+10); g.stroke();
+
+    g.strokeStyle = ch.body; g.lineWidth = 8; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-bodyW/2+2, -curH*0.15); g.lineTo(-bodyW/2-10, -curH*0.15+armSwing*0.4); g.stroke();
+    g.beginPath(); g.moveTo(bodyW/2-2, -curH*0.15); g.lineTo(bodyW/2+10, -curH*0.15-armSwing*0.4); g.stroke();
+
+    g.save(); g.translate(0, -curH/2); drawDeco(g, ch); g.restore();
+
+    g.fillStyle = '#2E2013';
+    if (eyeOpen){
+      g.beginPath(); g.arc(-8,-curH/2+22,3,0,Math.PI*2); g.fill();
+      g.beginPath(); g.arc(8,-curH/2+22,3,0,Math.PI*2); g.fill();
+    } else { g.fillRect(-11,-curH/2+21,6,2); g.fillRect(5,-curH/2+21,6,2); }
+    g.fillStyle = 'rgba(228,87,75,0.5)';
+    g.beginPath(); g.arc(-13,-curH/2+30,4,0,Math.PI*2); g.fill();
+    g.beginPath(); g.arc(13,-curH/2+30,4,0,Math.PI*2); g.fill();
+    g.strokeStyle = '#2E2013'; g.lineWidth = 2;
+    g.beginPath(); g.arc(0,-curH/2+26,7,0.15*Math.PI,0.85*Math.PI); g.stroke();
+  }
+
+  function drawDeco(g, ch){
+    switch(ch.deco){
+      case 'flame':
+        g.fillStyle = ch.accent;
+        g.beginPath(); g.moveTo(0,-4); g.quadraticCurveTo(10,-20,2,-34); g.quadraticCurveTo(-4,-22,0,-4); g.fill();
+        break;
+      case 'snow':
+        g.fillStyle = '#FFFFFF';
+        for (const dx of [-14,14]){ g.save(); g.translate(dx,-6); for (let i=0;i<6;i++){ g.rotate(Math.PI/3); g.fillRect(-1.5,-8,3,16); } g.restore(); }
+        break;
+      case 'hood':
+        g.fillStyle = ch.accent;
+        g.beginPath(); g.moveTo(-20,-2); g.quadraticCurveTo(0,-36,20,-2); g.quadraticCurveTo(0,-14,-20,-2); g.fill();
+        break;
+      case 'mohawk':
+        g.fillStyle = '#2E2013';
+        for (let i=-2;i<=2;i++){ g.beginPath(); g.moveTo(i*5,-2); g.lineTo(i*5+3,-2); g.lineTo(i*5+1.5,-22-Math.abs(i)*2); g.closePath(); g.fill(); }
+        break;
+      case 'wings':
+        g.fillStyle = 'rgba(255,255,255,0.85)'; g.strokeStyle = '#C89A2E'; g.lineWidth=1.5;
+        g.beginPath(); g.ellipse(-16,-14,10,6,-0.4,0,Math.PI*2); g.fill(); g.stroke();
+        g.beginPath(); g.ellipse(16,-14,10,6,0.4,0,Math.PI*2); g.fill(); g.stroke();
+        g.fillStyle = '#2E2013';
+        g.fillRect(-3,-30,1.5,10); g.fillRect(3,-30,1.5,10);
+        g.beginPath(); g.arc(-2.5,-31,2,0,Math.PI*2); g.fill();
+        g.beginPath(); g.arc(3.5,-31,2,0,Math.PI*2); g.fill();
+        break;
+      case 'petal':
+        g.fillStyle = ch.accent;
+        for (let i=0;i<5;i++){ g.save(); g.rotate(i*(Math.PI*2/5)); g.beginPath(); g.ellipse(0,-20,6,10,0,0,Math.PI*2); g.fill(); g.restore(); }
+        g.fillStyle = '#FFE38A'; g.beginPath(); g.arc(0,-16,4,0,Math.PI*2); g.fill();
+        break;
+      case 'starClip':
+        g.fillStyle = '#FFE9A8';
+        for (const dx of [-14,14]){
+          g.save(); g.translate(dx,-14); g.beginPath();
+          for (let i=0;i<5;i++){ const ang=-Math.PI/2+i*(Math.PI*2/5), ang2=ang+Math.PI/5;
+            g.lineTo(Math.cos(ang)*6, Math.sin(ang)*6); g.lineTo(Math.cos(ang2)*2.5, Math.sin(ang2)*2.5); }
+          g.closePath(); g.fill(); g.restore();
+        }
+        break;
+      case 'leaf':
+        g.fillStyle = '#7CB518'; g.beginPath(); g.ellipse(4,-24,6,14,0.5,0,Math.PI*2); g.fill();
+        g.strokeStyle = '#588A0F'; g.lineWidth=1; g.beginPath(); g.moveTo(4,-34); g.lineTo(4,-14); g.stroke();
+        break;
+      case 'bow':
+        g.fillStyle = ch.accent;
+        g.beginPath(); g.moveTo(0,-16); g.lineTo(-18,-28); g.lineTo(-18,-4); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(0,-16); g.lineTo(18,-28); g.lineTo(18,-4); g.closePath(); g.fill();
+        g.fillStyle = '#EFE3F5'; g.beginPath(); g.arc(0,-16,5,0,Math.PI*2); g.fill();
+        break;
+      case 'swirl':
+        g.strokeStyle = ch.accent; g.lineWidth = 4; g.lineCap='round';
+        g.beginPath(); g.arc(0,-22,9,0,Math.PI*1.5); g.stroke();
+        g.beginPath(); g.arc(2,-24,4,0,Math.PI*1.2); g.stroke();
+        break;
+    }
+  }
+
+  function drawHero(){
+    for (const s of hero.shadowTrail){
+      ctx.save();
+      ctx.globalAlpha = Math.max(s.life/14,0)*0.35;
+      ctx.translate(s.x+hero.w/2, s.y - s.curH/2);
+      drawCookieBody(ctx, selectedChar, s.curH, hero.w, 0, 0, true, s.slideFactor, null);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(hero.x+hero.w/2, hero.y - hero.curH/2);
+    const squash = hero.squashT/10;
+    ctx.scale(1+squash*0.12, 1-squash*0.22);
+    const legSwing = Math.sin(hero.legPhase*2)* (hero.jumping? 0 : 10);
+    const armSwing = Math.sin(hero.legPhase*2 + Math.PI)*(hero.jumping?18:14);
+    const eyeOpen = hero.blink > 0;
+    const skillType = skillActive ? selectedChar.skill.type : null;
+    drawCookieBody(ctx, selectedChar, hero.curH, hero.w, legSwing, armSwing, eyeOpen, hero.slideFactor, skillType);
+    ctx.restore();
+
+    // orbiting companion
+    const comp = companionFor(selectedChar.id);
+    if (compOwned.includes(comp.id)){
+      const ox = hero.x+hero.w/2 + Math.cos(compOrbit)*46;
+      const oy = hero.y - hero.curH - 18 + Math.sin(compOrbit*1.4)*10;
+      drawCompanionBody(ctx, comp, ox, oy, 0.62);
+    }
+  }
+
+  function drawCookiePortrait(g, ch, cx, cy, scale, dim){
+    g.save(); if (dim) g.globalAlpha = 0.55;
+    g.translate(cx,cy); g.scale(scale,scale);
+    drawCookieBody(g, ch, 46, 40, 0, 6, true, 0, null);
+    g.restore();
+  }
+
+  function drawCompanionBody(g, comp, cx, cy, scale){
+    g.save();
+    g.translate(cx,cy); g.scale(scale,scale);
+    g.fillStyle = 'rgba(0,0,0,0.2)'; g.beginPath(); g.ellipse(0,20,10,3,0,0,Math.PI*2); g.fill();
+    g.fillStyle = comp.color;
+    switch(comp.shape){
+      case 'diamond':
+        g.beginPath(); g.moveTo(0,-14); g.lineTo(11,0); g.lineTo(0,14); g.lineTo(-11,0); g.closePath(); g.fill();
+        break;
+      case 'square':
+        roundRect2(g,-11,-11,22,22,6); g.fill();
+        break;
+      case 'flower':
+        for (let i=0;i<5;i++){ g.save(); g.rotate(i*(Math.PI*2/5)); g.beginPath(); g.ellipse(0,-9,4,7,0,0,Math.PI*2); g.fill(); g.restore(); }
+        g.fillStyle = '#FFE38A'; g.beginPath(); g.arc(0,0,4,0,Math.PI*2); g.fill();
+        break;
+      case 'drop':
+        g.beginPath(); g.moveTo(0,-14); g.quadraticCurveTo(12,6,0,14); g.quadraticCurveTo(-12,6,0,-14); g.fill();
+        break;
+      case 'star':
+        g.beginPath();
+        for (let i=0;i<5;i++){ const a1=i*(Math.PI*2/5)-Math.PI/2, a2=a1+Math.PI/5;
+          g.lineTo(Math.cos(a1)*12, Math.sin(a1)*12); g.lineTo(Math.cos(a2)*5, Math.sin(a2)*5); }
+        g.closePath(); g.fill();
+        break;
+      case 'coin':
+        g.beginPath(); g.arc(0,0,12,0,Math.PI*2); g.fill();
+        g.strokeStyle = '#7A4E1F'; g.lineWidth=2; g.stroke();
+        break;
+      case 'bee':
+        g.beginPath(); g.ellipse(0,0,12,9,0,0,Math.PI*2); g.fill();
+        g.fillStyle = '#2E2013'; g.fillRect(-6,-9,3,18); g.fillRect(2,-9,3,18);
+        g.fillStyle = 'rgba(255,255,255,0.8)';
+        g.beginPath(); g.ellipse(-6,-10,7,4,-0.4,0,Math.PI*2); g.fill();
+        break;
+      default:
+        g.beginPath(); g.arc(0,0,12,0,Math.PI*2); g.fill();
+    }
+    g.fillStyle = '#2E2013';
+    g.beginPath(); g.arc(-3,-1,1.6,0,Math.PI*2); g.fill();
+    g.beginPath(); g.arc(3,-1,1.6,0,Math.PI*2); g.fill();
+    g.restore();
+  }
+
+  function drawCompanionPortrait(g, comp, cx, cy, scale, dim){
+    g.save(); if (dim) g.globalAlpha = 0.55;
+    drawCompanionBody(g, comp, cx, cy, scale);
+    g.restore();
+  }
+
+  function drawObstacle(o){
+    if (o.type === 'rock'){
+      ctx.fillStyle = '#8A8378';
+      ctx.beginPath(); ctx.moveTo(o.x, groundY); ctx.lineTo(o.x+6, groundY-o.h);
+      ctx.lineTo(o.x+o.w-8, groundY-o.h+6); ctx.lineTo(o.x+o.w, groundY);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#5F594F'; ctx.lineWidth=2; ctx.stroke();
+    } else if (o.type === 'log'){
+      ctx.fillStyle = '#7A4B29'; roundRect(o.x, groundY-o.h, o.w, o.h, 10); ctx.fill();
+      ctx.strokeStyle = '#4E2F19'; ctx.lineWidth=2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+      for (let i=1;i<3;i++){ ctx.beginPath(); ctx.ellipse(o.x + o.w*i/3, groundY-o.h/2, 4, o.h/2-4, 0,0,Math.PI*2); ctx.stroke(); }
+    } else if (o.type === 'branch'){
+      ctx.fillStyle = '#4F9440'; roundRect(o.x, o.hoverY, o.w, o.h, 8); ctx.fill();
+      ctx.fillStyle = '#3A7A2E';
+      for (let i=0;i<3;i++){ ctx.beginPath(); ctx.arc(o.x+10+i*18, o.hoverY, 10, 0, Math.PI*2); ctx.fill(); }
+    }
+  }
+
+  function drawCoin(c){
+    if (c.taken) return;
+    ctx.save(); ctx.translate(c.x, c.y);
+    if (!c.falling){ const wob = Math.sin(distance*0.2 + c.x*0.1)*2; ctx.translate(0,wob); }
+    if (c.gem){
+      ctx.fillStyle = '#4FA8D8';
+      ctx.beginPath(); ctx.moveTo(0,-c.r); ctx.lineTo(c.r*0.8,-c.r*0.2); ctx.lineTo(c.r*0.5,c.r);
+      ctx.lineTo(-c.r*0.5,c.r); ctx.lineTo(-c.r*0.8,-c.r*0.2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#2E6E8E'; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath(); ctx.moveTo(0,-c.r); ctx.lineTo(c.r*0.3,-c.r*0.1); ctx.lineTo(-c.r*0.1,c.r*0.1); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = '#F2B33D'; ctx.beginPath(); ctx.arc(0,0,c.r,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#B9781F'; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle = '#FFE3A0'; ctx.beginPath(); ctx.arc(-3,-3,3,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawStar(g,x,y,r,rot){
+    g.save(); g.translate(x,y); g.rotate(rot); g.beginPath();
+    for (let i=0;i<5;i++){ const a1 = i*(Math.PI*2/5) - Math.PI/2, a2 = a1 + Math.PI/5;
+      g.lineTo(Math.cos(a1)*r, Math.sin(a1)*r); g.lineTo(Math.cos(a2)*r*0.45, Math.sin(a2)*r*0.45); }
+    g.closePath(); g.fill(); g.restore();
+  }
+  function drawParticles(){
+    for (const p of particles){
+      ctx.globalAlpha = Math.max(p.life/(p.maxLife||24),0);
+      ctx.fillStyle = p.color;
+      if (p.star) drawStar(ctx, p.x, p.y, p.size*1.6, p.life*0.1);
+      else { ctx.beginPath(); ctx.arc(p.x,p.y,p.size||3,0,Math.PI*2); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  function drawSkillRings(){
+    for (const r of skillRings){
+      ctx.save(); ctx.globalAlpha = Math.max(r.alpha,0);
+      ctx.strokeStyle = r.color; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function render(){
+    ctx.save();
+    if (shakeT > 0){ ctx.translate((Math.random()-0.5)*shakeT, (Math.random()-0.5)*shakeT); }
+    drawSky();
+    drawHillLayer(bgOffset1, '#8FBF7F', groundY-40, 26);
+    drawTree((W*0.15+bgOffset1)%W - 40, groundY-50, 1.1);
+    drawTree((W*0.6+bgOffset1)%W - 40, groundY-46, 0.9);
+    drawHillLayer(bgOffset2, '#5FA45A', groundY-14, 16);
+    drawTree((W*0.3+bgOffset2)%W - 40, groundY-20, 0.75);
+    drawTree((W*0.75+bgOffset2)%W - 40, groundY-18, 0.65);
+    drawGround();
+    for (const c of coins) drawCoin(c);
+    for (const o of obstacles) drawObstacle(o);
+    drawSkillRings();
+    drawHero();
+    drawParticles();
+    ctx.restore();
+  }
+
+  function loop(){
+    if (state === 'playing'){ update(); render(); requestAnimationFrame(loop); }
+    else if (state === 'dead'){ render(); }
+  }
+
+  reset(); render();
+
+  // ---------- PWA: install prompt + service worker ----------
+  let deferredInstallPrompt = null;
+  const installBtn = document.getElementById('installBtn');
+  window.addEventListener('beforeinstallprompt', (e)=>{
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    installBtn.classList.remove('hidden');
+  });
+  installBtn.addEventListener('click', async ()=>{
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installBtn.classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', ()=> installBtn.classList.add('hidden'));
+
+  if ('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('sw.js').catch(()=>{});
+    });
+  }
+})();
+</script>
+</body>
+</html>
